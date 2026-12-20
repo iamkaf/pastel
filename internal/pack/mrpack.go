@@ -432,20 +432,20 @@ func extractZipPrefix(zipPath, prefix, destRoot string) ([]string, error) {
 			return written, fmt.Errorf("override %s: %w", name, err)
 		}
 		if isDir {
-			if err := root.MkdirAll(filepath.FromSlash(rel), 0o755); err != nil {
+			if err := root.MkdirAll(filepath.FromSlash(rel), 0o777); err != nil {
 				return written, err
 			}
 			continue
 		}
 		relPath := filepath.FromSlash(rel)
-		if err := root.MkdirAll(filepath.Dir(relPath), 0o755); err != nil {
+		if err := root.MkdirAll(filepath.Dir(relPath), 0o777); err != nil {
 			return written, err
 		}
 		rc, err := zf.Open()
 		if err != nil {
 			return written, err
 		}
-		out, err := root.OpenFile(relPath, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o644)
+		out, err := root.OpenFile(relPath, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o666)
 		if err != nil {
 			rc.Close()
 			return written, err
@@ -497,12 +497,12 @@ func copyTree(src, destRoot string) ([]string, error) {
 			return fmt.Errorf("override %s: %w", relSlash, err)
 		}
 		if info.IsDir() {
-			return root.MkdirAll(rel, 0o755)
+			return root.MkdirAll(rel, 0o777)
 		}
 		if info.Mode()&os.ModeSymlink != 0 {
 			return fmt.Errorf("override %s: symbolic links are not supported", relSlash)
 		}
-		if err := root.MkdirAll(filepath.Dir(rel), 0o755); err != nil {
+		if err := root.MkdirAll(filepath.Dir(rel), 0o777); err != nil {
 			return err
 		}
 		if err := copyFileToRoot(path, root, rel); err != nil {
@@ -520,7 +520,7 @@ func copyFileToRoot(src string, root *os.Root, dest string) error {
 		return err
 	}
 	defer in.Close()
-	out, err := root.OpenFile(dest, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o644)
+	out, err := root.OpenFile(dest, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o666)
 	if err != nil {
 		return err
 	}

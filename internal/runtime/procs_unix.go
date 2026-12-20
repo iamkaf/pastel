@@ -23,11 +23,10 @@ func processAlive(pid int) bool {
 	if pid <= 0 {
 		return false
 	}
-	proc, err := os.FindProcess(pid)
-	if err != nil {
-		return false
-	}
-	return proc.Signal(syscall.Signal(0)) == nil
+	// EPERM means the process exists but belongs to another user, as when
+	// several Unix users share one server folder.
+	err := syscall.Kill(pid, 0)
+	return err == nil || err == syscall.EPERM
 }
 
 // findServerProcessesWindows is only used on Windows; stub keeps shared callers compiling.

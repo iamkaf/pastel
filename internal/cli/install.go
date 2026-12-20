@@ -57,7 +57,7 @@ func cmdInstall(args []string) error {
 	if err != nil {
 		return err
 	}
-	if err := os.MkdirAll(root, 0o755); err != nil {
+	if err := os.MkdirAll(root, 0o777); err != nil {
 		return err
 	}
 

@@ -45,7 +45,7 @@ func Supervise(root, java string, args []string, autoRestart bool) error {
 	}
 	// The job handle intentionally remains open for the supervisor's lifetime.
 	// Closing the last handle would terminate this process as a job member.
-	if err := os.WriteFile(state.SupervisorPIDPath(root), []byte(strconv.Itoa(os.Getpid())+"\n"), 0o644); err != nil {
+	if err := state.WritePID(state.SupervisorPIDPath(root), os.Getpid()); err != nil {
 		return err
 	}
 
@@ -77,7 +77,7 @@ func createSupervisorJob() (windows.Handle, error) {
 
 func startBackground(opt Options, java string, args []string) error {
 	logPath := state.ConsoleLogPath(opt.Root)
-	logFile, err := os.OpenFile(logPath, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o644)
+	logFile, err := os.OpenFile(logPath, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o666)
 	if err != nil {
 		return err
 	}
@@ -126,7 +126,7 @@ func superviseWindows(root, java string, args []string, autoRestart bool) error 
 		return fmt.Errorf("console listener: %w", err)
 	}
 	defer ln.Close()
-	if err := os.WriteFile(state.ConsoleInPath(root), []byte("pipe:"+pipeName+"\n"), 0o644); err != nil {
+	if err := os.WriteFile(state.ConsoleInPath(root), []byte("pipe:"+pipeName+"\n"), 0o666); err != nil {
 		return err
 	}
 	defer os.Remove(state.ConsoleInPath(root))
@@ -146,7 +146,7 @@ func superviseWindows(root, java string, args []string, autoRestart bool) error 
 		}
 		feeder.setWriter(stdinW)
 
-		logFile, err := os.OpenFile(logPath, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
+		logFile, err := os.OpenFile(logPath, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o666)
 		if err != nil {
 			feeder.setWriter(nil)
 			stdinR.Close()
@@ -168,7 +168,7 @@ func superviseWindows(root, java string, args []string, autoRestart bool) error 
 			return fmt.Errorf("couldn't start Java (%s): %w", java, err)
 		}
 		stdinR.Close() // Java holds the read end
-		if err := os.WriteFile(state.PIDPath(root), []byte(strconv.Itoa(cmd.Process.Pid)+"\n"), 0o644); err != nil {
+		if err := state.WritePID(state.PIDPath(root), cmd.Process.Pid); err != nil {
 			_ = cmd.Process.Kill()
 			feeder.setWriter(nil)
 			logFile.Close()

@@ -30,7 +30,7 @@ func Attach(root string) error {
 
 	consoleLog := state.ConsoleLogPath(root)
 	if _, err := os.Stat(consoleLog); err != nil {
-		_ = os.WriteFile(consoleLog, nil, 0o644)
+		_ = os.WriteFile(consoleLog, nil, 0o666)
 	}
 
 	fmt.Fprintln(ui.Out, ui.Brand()+ui.Dim("  ·  server console"))

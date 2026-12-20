@@ -2,6 +2,7 @@ package runtime
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -220,7 +221,9 @@ func KillPID(pid int) error {
 	if !processAlive(pid) {
 		return fmt.Errorf("process %d is not running", pid)
 	}
-	_ = signalPID(pid, syscall.SIGTERM)
+	if err := signalPID(pid, syscall.SIGTERM); errors.Is(err, syscall.EPERM) {
+		return fmt.Errorf("process %d belongs to another user", pid)
+	}
 	deadline := time.Now().Add(stopGracePeriod)
 	for time.Now().Before(deadline) {
 		if !processAlive(pid) {
