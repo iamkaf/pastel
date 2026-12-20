@@ -55,7 +55,7 @@ func (d *Downloader) EnsureFile(f pack.File, dest string) (changed bool, err err
 		return false, fmt.Errorf("%s: no download sources", f.Path)
 	}
 
-	if err := os.MkdirAll(filepath.Dir(dest), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Dir(dest), 0o777); err != nil {
 		return false, err
 	}
 	tmp := dest + ".pastel-tmp"
@@ -115,7 +115,7 @@ func (d *Downloader) downloadTo(rawURL, dest string, expectedSize int64) error {
 	} else if res.ContentLength > maxManagedFileBytes {
 		return fmt.Errorf("GET %s: file is too large", rawURL)
 	}
-	f, err := os.OpenFile(dest, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o644)
+	f, err := os.OpenFile(dest, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o666)
 	if err != nil {
 		return err
 	}

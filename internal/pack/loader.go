@@ -107,7 +107,7 @@ func resolveInstallerJava(root, mc, override string) (string, error) {
 // installForgeFamilyServer downloads the official installer and runs --installServer.
 func installForgeFamilyServer(root, kind, artVer, java string) (Launch, error) {
 	cacheDir := filepath.Join(root, ".pastel", "cache", "installers")
-	if err := os.MkdirAll(cacheDir, 0o755); err != nil {
+	if err := os.MkdirAll(cacheDir, 0o777); err != nil {
 		return Launch{}, err
 	}
 	installerPath := filepath.Join(cacheDir, fmt.Sprintf("%s-%s-installer.jar", kind, artVer))
@@ -132,7 +132,7 @@ func installForgeFamilyServer(root, kind, artVer, java string) (Launch, error) {
 	// Ensure a minimal user_jvm_args.txt (memory still overridden by Pastel -Xmx).
 	ujvm := filepath.Join(root, "user_jvm_args.txt")
 	if st, err := os.Stat(ujvm); err != nil || st.IsDir() {
-		if err := os.WriteFile(ujvm, []byte("# Managed by Pastel — memory is set via server.pastel\n"), 0o644); err != nil {
+		if err := os.WriteFile(ujvm, []byte("# Managed by Pastel — memory is set via server.pastel\n"), 0o666); err != nil {
 			return Launch{}, err
 		}
 	}
@@ -326,7 +326,7 @@ func latestFabricInstaller() (string, error) {
 }
 
 func downloadFile(rawURL, dest string) error {
-	if err := os.MkdirAll(filepath.Dir(dest), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Dir(dest), 0o777); err != nil {
 		return err
 	}
 	tmp := dest + ".pastel-tmp"
@@ -353,7 +353,7 @@ func downloadFile(rawURL, dest string) error {
 	if res.StatusCode != http.StatusOK {
 		return fmt.Errorf("GET %s: %s", rawURL, res.Status)
 	}
-	f, err := os.OpenFile(tmp, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o644)
+	f, err := os.OpenFile(tmp, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o666)
 	if err != nil {
 		return err
 	}

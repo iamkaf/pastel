@@ -74,7 +74,7 @@ func ensureManaged(serverRoot string, major int) (string, error) {
 
 	ui.Step(fmt.Sprintf("Downloading Java %d for this Minecraft version…", major))
 	ui.Detail("Pastel keeps a private JRE under .pastel/jre/ (like a launcher)")
-	if err := os.MkdirAll(Dir(serverRoot), 0o755); err != nil {
+	if err := os.MkdirAll(Dir(serverRoot), 0o777); err != nil {
 		return "", err
 	}
 
@@ -90,7 +90,7 @@ func ensureManaged(serverRoot string, major int) (string, error) {
 	if err := os.RemoveAll(staging); err != nil {
 		return "", err
 	}
-	if err := os.MkdirAll(staging, 0o755); err != nil {
+	if err := os.MkdirAll(staging, 0o777); err != nil {
 		return "", err
 	}
 	defer os.RemoveAll(staging)
@@ -333,11 +333,11 @@ func untarGz(path, dest string) error {
 		}
 		switch hdr.Typeflag {
 		case tar.TypeDir:
-			if err := root.MkdirAll(rel, 0o755); err != nil {
+			if err := root.MkdirAll(rel, 0o777); err != nil {
 				return err
 			}
 		case tar.TypeReg:
-			if err := root.MkdirAll(filepath.Dir(rel), 0o755); err != nil {
+			if err := root.MkdirAll(filepath.Dir(rel), 0o777); err != nil {
 				return err
 			}
 			mode := hdr.FileInfo().Mode().Perm()
@@ -361,7 +361,7 @@ func untarGz(path, dest string) error {
 			if resolved == ".." || strings.HasPrefix(resolved, ".."+string(os.PathSeparator)) {
 				return fmt.Errorf("illegal symlink in archive: %s -> %s", hdr.Name, hdr.Linkname)
 			}
-			if err := root.MkdirAll(filepath.Dir(rel), 0o755); err != nil {
+			if err := root.MkdirAll(filepath.Dir(rel), 0o777); err != nil {
 				return err
 			}
 			_ = root.Remove(rel)
@@ -390,7 +390,7 @@ func unzip(path, dest string) error {
 			return err
 		}
 		if zf.FileInfo().IsDir() {
-			if err := root.MkdirAll(rel, 0o755); err != nil {
+			if err := root.MkdirAll(rel, 0o777); err != nil {
 				return err
 			}
 			continue
@@ -398,7 +398,7 @@ func unzip(path, dest string) error {
 		if zf.Mode()&os.ModeSymlink != 0 {
 			return fmt.Errorf("symbolic links are not supported in zip archive: %s", zf.Name)
 		}
-		if err := root.MkdirAll(filepath.Dir(rel), 0o755); err != nil {
+		if err := root.MkdirAll(filepath.Dir(rel), 0o777); err != nil {
 			return err
 		}
 		rc, err := zf.Open()

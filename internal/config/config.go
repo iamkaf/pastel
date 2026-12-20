@@ -158,6 +158,11 @@ func Load(path string) (*Config, error) {
 	if err != nil {
 		return nil, err
 	}
+	// Process command lines name the real folder, so a symlinked server
+	// folder must resolve to it for status, console and stop to match.
+	if real, err := filepath.EvalSymlinks(abs); err == nil {
+		abs = real
+	}
 	data, err := os.ReadFile(abs)
 	if err != nil {
 		return nil, fmt.Errorf("read %s: %w", abs, err)
@@ -188,7 +193,7 @@ func appendAutoRestartDefault(path string, data []byte) error {
 	}
 	b.WriteString("# Restart the server after an unexpected crash.\n")
 	b.WriteString("auto_restart = true\n")
-	mode := os.FileMode(0o644)
+	mode := os.FileMode(0o666)
 	if info, err := os.Stat(path); err == nil {
 		mode = info.Mode().Perm()
 	}
@@ -230,10 +235,10 @@ func Write(opt WriteOptions) error {
 		}
 		b.WriteString("]\n")
 	}
-	if err := os.MkdirAll(filepath.Dir(opt.Path), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Dir(opt.Path), 0o777); err != nil {
 		return err
 	}
-	return os.WriteFile(opt.Path, []byte(b.String()), 0o644)
+	return os.WriteFile(opt.Path, []byte(b.String()), 0o666)
 }
 
 // SetPack rewrites the pack = "…" line in server.pastel and updates c.Pack.
@@ -265,7 +270,7 @@ func (c *Config) SetPack(coord string) error {
 	if !strings.HasSuffix(out, "\n") {
 		out += "\n"
 	}
-	if err := os.WriteFile(c.path, []byte(out), 0o644); err != nil {
+	if err := os.WriteFile(c.path, []byte(out), 0o666); err != nil {
 		return err
 	}
 	c.Pack = coord

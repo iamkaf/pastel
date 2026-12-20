@@ -3,8 +3,10 @@ package state
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"time"
 )
 
@@ -77,7 +79,7 @@ func Load(serverRoot string) (*State, error) {
 
 // Save writes state.json.
 func Save(serverRoot string, s *State) error {
-	if err := os.MkdirAll(Dir(serverRoot), 0o755); err != nil {
+	if err := os.MkdirAll(Dir(serverRoot), 0o777); err != nil {
 		return err
 	}
 	data, err := json.MarshalIndent(s, "", "  ")
@@ -85,5 +87,31 @@ func Save(serverRoot string, s *State) error {
 		return err
 	}
 	data = append(data, '\n')
-	return os.WriteFile(Path(serverRoot), data, 0o644)
+	return WriteFile(Path(serverRoot), data)
+}
+
+// WriteFile replaces path through a temporary file and a rename. When several
+// Unix users share a server folder, the old file may belong to another of them;
+// the rename needs only write access to the folder, not to that file.
+func WriteFile(path string, data []byte) error {
+	tmp := fmt.Sprintf("%s.%d.tmp", path, os.Getpid())
+	// A fresh file takes its mode from the umask or the folder's default ACL.
+	f, err := os.OpenFile(tmp, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o666)
+	if err != nil {
+		return err
+	}
+	defer os.Remove(tmp)
+	if _, err := f.Write(data); err != nil {
+		f.Close()
+		return err
+	}
+	if err := f.Close(); err != nil {
+		return err
+	}
+	return os.Rename(tmp, path)
+}
+
+// WritePID records a process id for the other Pastel commands to find.
+func WritePID(path string, pid int) error {
+	return WriteFile(path, []byte(strconv.Itoa(pid)+"\n"))
 }

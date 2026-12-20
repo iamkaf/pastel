@@ -291,7 +291,7 @@ func mrpackResolved(loaded *LoadedMrpack, coord, side string) *Resolved {
 }
 
 func cachePackBytes(cacheDir string, data []byte, ext string) (string, error) {
-	if err := os.MkdirAll(cacheDir, 0o755); err != nil {
+	if err := os.MkdirAll(cacheDir, 0o777); err != nil {
 		return "", err
 	}
 	sum := sha256.Sum256(data)
@@ -301,7 +301,7 @@ func cachePackBytes(cacheDir string, data []byte, ext string) (string, error) {
 		return path, nil
 	}
 	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, data, 0o644); err != nil {
+	if err := os.WriteFile(tmp, data, 0o666); err != nil {
 		return "", err
 	}
 	if err := os.Rename(tmp, path); err != nil {

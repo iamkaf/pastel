@@ -9,7 +9,11 @@ import (
 )
 
 func TestLoad(t *testing.T) {
-	dir := t.TempDir()
+	// macOS temp folders sit behind a symlink, and Load resolves it.
+	dir, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
 	path := filepath.Join(dir, "server.pastel")
 	content := `
 pack = "com.example.modpacks:example-pack:1.1.0"
@@ -196,5 +200,30 @@ func TestWriteEscapesTOMLStrings(t *testing.T) {
 	}
 	if cfg.Pack != want {
 		t.Fatalf("pack = %q, want %q", cfg.Pack, want)
+	}
+}
+
+// Process command lines name the real folder, so Root must too.
+func TestLoadResolvesSymlinkedFolder(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("symlinks need extra privileges on Windows")
+	}
+	real, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(real, "server.pastel"), []byte("pack = \"p\"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(t.TempDir(), "minecraft-server")
+	if err := os.Symlink(real, link); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := Load(link)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Root() != real {
+		t.Fatalf("root %s want %s", cfg.Root(), real)
 	}
 }

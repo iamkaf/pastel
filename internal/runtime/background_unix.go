@@ -31,6 +31,13 @@ func startBackground(opt Options, java string, args []string) error {
 	if err := syscall.Mkfifo(fifo, 0o600); err != nil {
 		return fmt.Errorf("console fifo: %w", err)
 	}
+	// A group-writable .pastel folder is shared by a Unix group, so let the
+	// group send console commands. Only the owner reads the FIFO.
+	if info, err := os.Stat(state.Dir(opt.Root)); err == nil && info.Mode().Perm()&0o020 != 0 {
+		if err := os.Chmod(fifo, 0o620); err != nil {
+			return fmt.Errorf("console fifo: %w", err)
+		}
+	}
 
 	self, err := os.Executable()
 	if err != nil {
@@ -42,14 +49,16 @@ func startBackground(opt Options, java string, args []string) error {
 		return fmt.Errorf("console hold: %w", err)
 	}
 	// Without its PID file nothing could stop the hold process later.
-	if err := os.WriteFile(state.HoldPIDPath(opt.Root), []byte(strconv.Itoa(hold.Process.Pid)+"\n"), 0o644); err != nil {
+	if err := state.WritePID(state.HoldPIDPath(opt.Root), hold.Process.Pid); err != nil {
 		_ = hold.Process.Kill()
 		return fmt.Errorf("console hold: %w", err)
 	}
 	_ = hold.Process.Release()
 
 	time.Sleep(100 * time.Millisecond)
-	logFile, err := os.OpenFile(logPath, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o644)
+	// Replace rather than truncate: the old log may belong to another user.
+	_ = os.Remove(logPath)
+	logFile, err := os.OpenFile(logPath, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o666)
 	if err != nil {
 		stopHold(opt.Root)
 		return err
@@ -64,7 +73,7 @@ func startBackground(opt Options, java string, args []string) error {
 		stopHold(opt.Root)
 		return fmt.Errorf("couldn't start server supervisor: %w", err)
 	}
-	if err := os.WriteFile(state.SupervisorPIDPath(opt.Root), []byte(strconv.Itoa(cmd.Process.Pid)+"\n"), 0o644); err != nil {
+	if err := state.WritePID(state.SupervisorPIDPath(opt.Root), cmd.Process.Pid); err != nil {
 		_ = cmd.Process.Kill()
 		stopHold(opt.Root)
 		return err
@@ -100,7 +109,7 @@ func Supervise(root, java string, args []string, autoRestart bool) error {
 		if err != nil {
 			return fmt.Errorf("open console fifo for server: %w", err)
 		}
-		logFile, err := os.OpenFile(logPath, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
+		logFile, err := os.OpenFile(logPath, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o666)
 		if err != nil {
 			stdin.Close()
 			return err
@@ -115,7 +124,7 @@ func Supervise(root, java string, args []string, autoRestart bool) error {
 			logFile.Close()
 			return fmt.Errorf("couldn't start Java (%s): %w", java, err)
 		}
-		if err := os.WriteFile(state.PIDPath(root), []byte(strconv.Itoa(cmd.Process.Pid)+"\n"), 0o644); err != nil {
+		if err := state.WritePID(state.PIDPath(root), cmd.Process.Pid); err != nil {
 			_ = cmd.Process.Kill()
 			stdin.Close()
 			logFile.Close()
