@@ -102,6 +102,10 @@ func startBackground(opt Options, java string, args []string) error {
 func Supervise(root, java string, args []string, autoRestart bool) error {
 	logPath := state.ConsoleLogPath(root)
 	latestLog := filepath.Join(root, "logs", "latest.log")
+	// Stopping signals the whole process group. Java gets the signal too, so
+	// wait for it to exit and share its files rather than dying first.
+	stopping := make(chan os.Signal, 1)
+	signal.Notify(stopping, syscall.SIGTERM, syscall.SIGINT, syscall.SIGHUP)
 	for {
 		startConsole := logSize(logPath)
 		startLatest := logSize(latestLog)
@@ -133,15 +137,21 @@ func Supervise(root, java string, args []string, autoRestart bool) error {
 		err = cmd.Wait()
 		stdin.Close()
 		_ = os.Remove(state.PIDPath(root))
+		ShareFolder(root)
 		ready := logContainsDoneSince(logPath, startConsole) || logContainsDoneSince(latestLog, startLatest)
-		if !shouldRestartServer(err, ready, autoRestart) {
+		if len(stopping) > 0 || !shouldRestartServer(err, ready, autoRestart) {
 			logFile.Close()
 			cleanupServerFiles(root)
 			return err
 		}
 		fmt.Fprintln(logFile, "[Pastel] Server crashed; restarting in 5 seconds…")
 		logFile.Close()
-		time.Sleep(5 * time.Second)
+		select {
+		case <-stopping:
+			cleanupServerFiles(root)
+			return err
+		case <-time.After(5 * time.Second):
+		}
 	}
 }
 
