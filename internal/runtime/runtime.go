@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"os/signal"
 	"path/filepath"
 	"regexp"
 	"strconv"
@@ -131,6 +132,16 @@ func Stop(root string) error {
 
 // StopWith stops using explicit options (force / pid / orphans).
 func StopWith(root string, opt StopOptions) error {
+	err := stopWith(root, opt)
+	// Share what this user's server wrote, also when another user stopped it
+	// or a killed supervisor never got to.
+	if len(serverPIDs(root)) == 0 {
+		ShareFolder(root)
+	}
+	return err
+}
+
+func stopWith(root string, opt StopOptions) error {
 	if opt.PID > 0 {
 		ui.Step(fmt.Sprintf("Stopping process %d…", opt.PID))
 		if err := KillPID(opt.PID); err != nil {
@@ -389,9 +400,19 @@ func startForeground(opt Options, java string, args []string) error {
 	if err := cmd.Start(); err != nil {
 		return fmt.Errorf("couldn't start Java (%s): %w", java, err)
 	}
+	// Outlive Ctrl+C and SIGTERM so the files Java wrote get shared after it exits.
+	sig := make(chan os.Signal, 1)
+	signal.Notify(sig, os.Interrupt, syscall.SIGTERM)
+	defer signal.Stop(sig)
+	go func() {
+		for s := range sig {
+			_ = cmd.Process.Signal(s)
+		}
+	}()
 	_ = state.WritePID(state.PIDPath(opt.Root), cmd.Process.Pid)
 	err := cmd.Wait()
 	_ = os.Remove(state.PIDPath(opt.Root))
+	ShareFolder(opt.Root)
 	ui.Blank()
 	if err != nil {
 		if exit, ok := err.(*exec.ExitError); ok {

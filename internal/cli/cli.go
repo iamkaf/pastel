@@ -284,6 +284,8 @@ func requireServerStopped(root string) error {
 		return err
 	}
 	if !alive {
+		// Commands that change the folder first share what this user owns.
+		runtime.ShareFolder(root)
 		return nil
 	}
 	ui.Blank()
@@ -361,6 +363,9 @@ func cmdRun(args []string) error {
 	}
 	// Refreshing below rewrites mods and configs, so check before touching anything.
 	if err := requireServerStopped(cfg.Root()); err != nil {
+		return err
+	}
+	if err := runtime.CheckSharedFolder(cfg.Root()); err != nil {
 		return err
 	}
 	resolved, err := loadPack(cfg)
